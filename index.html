@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Particles Reveal</title>
+
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #000;
+  }
+
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+
+<body>
+<canvas id="canvas"></canvas>
+
+<script>
+const imageSrc = "imagem.jpg"; // 🔥 AGORA JPG
+
+const PARTICLE_SIZE = 2.5;
+const GAP = 4;
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+class Particle {
+  constructor(tx, ty) {
+    this.x = Math.random() * W;
+    this.y = Math.random() * H;
+
+    this.ox = this.x;
+    this.oy = this.y;
+
+    this.tx = tx;
+    this.ty = ty;
+
+    this.vx = 0;
+    this.vy = 0;
+
+    this.color = Math.random() < 0.1 ? "red" : "white";
+  }
+
+  update(toImage) {
+    let targetX = toImage ? this.tx : this.ox;
+    let targetY = toImage ? this.ty : this.oy;
+
+    this.vx += (targetX - this.x) * 0.05;
+    this.vy += (targetY - this.y) * 0.05;
+
+    this.vx *= 0.85;
+    this.vy *= 0.85;
+
+    this.x += this.vx;
+    this.y += this.vy;
+
+    if (!toImage) {
+      this.x += Math.sin(Date.now() * 0.001 + this.y) * 0.3;
+      this.y += Math.cos(Date.now() * 0.001 + this.x) * 0.3;
+    }
+  }
+
+  draw() {
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, PARTICLE_SIZE, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+let particles = [];
+
+function loadImage() {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = imageSrc;
+
+  img.onload = () => {
+    const offCanvas = document.createElement("canvas");
+    const offCtx = offCanvas.getContext("2d");
+
+    const scale = Math.min(W / img.width, H / img.height) * 0.6;
+
+    const iw = Math.floor(img.width * scale);
+    const ih = Math.floor(img.height * scale);
+
+    offCanvas.width = iw;
+    offCanvas.height = ih;
+
+    offCtx.drawImage(img, 0, 0, iw, ih);
+
+    const data = offCtx.getImageData(0, 0, iw, ih).data;
+
+    particles = [];
+
+    for (let y = 0; y < ih; y += GAP) {
+      for (let x = 0; x < iw; x += GAP) {
+        const i = (y * iw + x) * 4;
+        const alpha = data[i + 3];
+
+        if (alpha > 100) {
+          const tx = x + (W - iw) / 2;
+          const ty = y + (H - ih) / 2;
+
+          particles.push(new Particle(tx, ty));
+        }
+      }
+    }
+
+    console.log("Particles:", particles.length);
+  };
+
+  img.onerror = () => {
+    alert("Erro ao carregar imagem. Verifica o nome ou caminho.");
+  };
+}
+
+loadImage();
+
+let holding = false;
+
+window.addEventListener("mousedown", () => holding = true);
+window.addEventListener("mouseup", () => holding = false);
+
+window.addEventListener("touchstart", () => holding = true);
+window.addEventListener("touchend", () => holding = false);
+
+function animate() {
+  ctx.clearRect(0, 0, W, H);
+
+  for (let p of particles) {
+    p.update(holding);
+    p.draw();
+  }
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>
